@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ report.title }}</title>
+    <style>
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; margin: 40px; color: #1a1a2e; font-size: 11pt; }
+        h1 { color: #16213e; border-bottom: 3px solid #0f3460; padding-bottom: 10px; font-size: 22pt; }
+        h2 { color: #0f3460; margin-top: 30px; border-bottom: 1px solid #e0e0e0; padding-bottom: 5px; font-size: 14pt; }
+        h3 { color: #533483; font-size: 12pt; }
+        .subtitle { color: #666; font-size: 12pt; margin-top: -10px; }
+        .meta { background: #f5f5f5; padding: 15px; border-radius: 8px; margin: 20px 0; }
+        .meta p { margin: 4px 0; }
+        table { width: 100%; border-collapse: collapse; margin: 15px 0; font-size: 10pt; }
+        th { background: #16213e; color: white; padding: 8px 12px; text-align: left; }
+        td { padding: 8px 12px; border-bottom: 1px solid #e0e0e0; }
+        tr:nth-child(even) { background: #f9f9f9; }
+        .risk-clear { color: #27ae60; font-weight: bold; }
+        .risk-review { color: #f39c12; font-weight: bold; }
+        .risk-escalate { color: #e74c3c; font-weight: bold; }
+        .prediction-authentic { color: #27ae60; }
+        .prediction-manipulated { color: #e74c3c; }
+        .prediction-uncertain { color: #f39c12; }
+        .disclaimer { margin-top: 40px; padding: 15px; background: #fff3cd; border-left: 4px solid #ffc107; font-size: 9pt; color: #856404; }
+        .footer { margin-top: 30px; text-align: center; font-size: 9pt; color: #999; }
+        .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 9pt; font-weight: bold; }
+        .badge-ok { background: #d4edda; color: #155724; }
+        .badge-warn { background: #fff3cd; color: #856404; }
+        .badge-danger { background: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+    <h1>{{ report.title }}</h1>
+    <p class="subtitle">{{ report.subtitle }}</p>
+    <p>Generated: {{ report.generated_at }}</p>
+
+    <div class="meta">
+        <h2>Submission Details</h2>
+        {% for key, value in report.submission.items() %}
+        <p><strong>{{ key }}:</strong> {{ value }}</p>
+        {% endfor %}
+    </div>
+
+    {% if report.get('Deepfake Detection Results') %}
+    <h2>Deepfake Detection Results</h2>
+    <table>
+        <tr><th>Model</th><th>Score</th><th>Calibrated</th><th>Prediction</th><th>Confidence</th><th>Time</th></tr>
+        {% for r in report.get('Deepfake Detection Results', []) %}
+        <tr>
+            <td>{{ r.get('Model', '') }}</td>
+            <td>{{ r.get('Confidence Score', '') }}</td>
+            <td>{{ r.get('Calibrated Probability', '') }}</td>
+            <td>{{ r.get('Prediction', '') }}</td>
+            <td>{{ r.get('confidence', '') }}</td>
+            <td>{{ r.get('Processing Time', '') }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% endif %}
+
+    {% if report.get('Audio Anti-Spoofing Results') %}
+    <h2>Audio Anti-Spoofing Results</h2>
+    <table>
+        <tr><th>Model</th><th>Score</th><th>Prediction</th><th>Time</th></tr>
+        {% for r in report.get('Audio Anti-Spoofing Results', []) %}
+        <tr>
+            <td>{{ r.get('Model', '') }}</td>
+            <td>{{ r.get('Confidence Score', '') }}</td>
+            <td>{{ r.get('Prediction', '') }}</td>
+            <td>{{ r.get('Processing Time', '') }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% endif %}
+
+    {% if report.get('Traditional Forensic Analysis') %}
+    <h2>Traditional Forensic Analysis</h2>
+    <table>
+        <tr><th>Method</th><th>Score</th><th>Prediction</th></tr>
+        {% for r in report.get('Traditional Forensic Analysis', []) %}
+        <tr>
+            <td>{{ r.get('Model', '') }}</td>
+            <td>{{ r.get('Confidence Score', '') }}</td>
+            <td>{{ r.get('Prediction', '') }}</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% endif %}
+
+    {% if report.get('Multimodal Fusion Score') %}
+    <h2>Multimodal Fusion Score</h2>
+    <div class="meta">
+        {% set fusion = report.get('Multimodal Fusion Score', {}) %}
+        <p><strong>Fused Score:</strong> {{ fusion.get('Calibrated Probability', 'N/A') }}</p>
+        <p><strong>Prediction:</strong> {{ fusion.get('Prediction', 'N/A') }}</p>
+    </div>
+    {% endif %}
+
+    {% if report.get('Child Safety Triage') %}
+    <h2>Child Safety Triage</h2>
+    <div class="meta">
+        {% set cs = report.get('Child Safety Triage', {}) %}
+        <p><strong>NSFW Score:</strong> {{ cs.nsfw_score }}</p>
+        <p><strong>Age Estimate:</strong> {{ cs.age_estimate or 'N/A' }}</p>
+        <p><strong>Risk Level:</strong>
+            <span class="risk-{{ cs.risk_level|lower|replace(' ', '-') if cs.risk_level else 'clear' }}">
+                {{ cs.risk_level or 'N/A' }}
+            </span>
+        </p>
+        <p><strong>Policy Applied:</strong> {{ cs.policy_applied or 'N/A' }}</p>
+        <p><strong>Human Review Required:</strong> {{ 'Yes' if cs.requires_human_review else 'No' }}</p>
+    </div>
+    {% endif %}
+
+    {% if report.get('Audit Trail') %}
+    <h2>Audit Trail</h2>
+    <table>
+        <tr><th>Event</th><th>Timestamp</th><th>Hash</th></tr>
+        {% for log in report.get('Audit Trail', []) %}
+        <tr>
+            <td>{{ log.event }}</td>
+            <td>{{ log.timestamp }}</td>
+            <td style="font-family: monospace; font-size: 8pt;">{{ log.hash[:16] }}...</td>
+        </tr>
+        {% endfor %}
+    </table>
+    {% endif %}
+
+    <div class="disclaimer">
+        <strong>Disclaimer:</strong> {{ report.disclaimer }}
+    </div>
+
+    <div class="footer">
+        <p>Astraea v0.1.0 — Multimodal AI Forensic System</p>
+    </div>
+</body>
+</html>

@@ -1,0 +1,2541 @@
+<!DOCTYPE html>
+<html lang="en" data-locale="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ASTRAEA — Forensic Analysis System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ================================================================
+   ASTRAEA — Dark Forensic Command Center Theme
+   ================================================================ */
+
+:root {
+  --bg-primary: #0a0e17;
+  --bg-secondary: #111827;
+  --bg-card: #151d2e;
+  --bg-elevated: #1a2338;
+  --bg-input: #0d1321;
+  --border-subtle: #1e2a42;
+  --border-active: #2d3f5f;
+  --text-primary: #e2e8f0;
+  --text-secondary: #8892a4;
+  --text-muted: #4a5568;
+  --accent-cyan: #06d6a0;
+  --accent-blue: #3a86ff;
+  --accent-amber: #f59e0b;
+  --accent-red: #ef4444;
+  --accent-purple: #a78bfa;
+  --accent-orange: #fb923c;
+  --safe-green: #10b981;
+  --danger-red: #ef4444;
+  --warn-amber: #f59e0b;
+  --quarantine: #dc2626;
+  --font-mono: 'JetBrains Mono', monospace;
+  --font-sans: 'IBM Plex Sans', sans-serif;
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --shadow-card: 0 2px 12px rgba(0,0,0,0.4);
+  --shadow-glow-cyan: 0 0 20px rgba(6,214,160,0.15);
+  --shadow-glow-red: 0 0 20px rgba(239,68,68,0.15);
+  --transition: 0.2s cubic-bezier(0.4,0,0.2,1);
+  --scanline-opacity: 0.03;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { font-size: 14px; }
+
+body {
+  font-family: var(--font-sans);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Scanline overlay */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,var(--scanline-opacity)) 2px,
+    rgba(0,0,0,var(--scanline-opacity)) 4px
+  );
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* ---- Scrollbar ---- */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--bg-primary); }
+::-webkit-scrollbar-thumb { background: var(--border-active); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+/* ---- Animations ---- */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 8px rgba(6,214,160,0.2); }
+  50% { box-shadow: 0 0 16px rgba(6,214,160,0.4); }
+}
+@keyframes scanPulse {
+  0% { opacity: 0.6; }
+  50% { opacity: 1; }
+  100% { opacity: 0.6; }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes gridFlicker {
+  0%, 95%, 100% { opacity: 0.04; }
+  96% { opacity: 0.08; }
+}
+
+.fade-in { animation: fadeIn 0.4s ease-out forwards; }
+.slide-in { animation: slideInRight 0.3s ease-out forwards; }
+
+/* ---- Grid background ---- */
+.grid-bg {
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(6,214,160,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(6,214,160,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  animation: gridFlicker 8s infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ================================================================
+   LOGIN PAGE
+   ================================================================ */
+
+.login-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  position: relative;
+  z-index: 1;
+}
+
+.login-container {
+  width: 400px;
+  max-width: 95vw;
+  animation: fadeIn 0.6s ease-out;
+}
+
+.login-logo {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.login-logo h1 {
+  font-family: var(--font-mono);
+  font-size: 2.4rem;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+  color: var(--accent-cyan);
+  text-shadow: 0 0 30px rgba(6,214,160,0.3);
+  margin-bottom: 0.3rem;
+}
+
+.login-logo .subtitle {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.login-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 2rem;
+  box-shadow: var(--shadow-card);
+}
+
+.login-tabs {
+  display: flex;
+  gap: 0;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.login-tab {
+  flex: 1;
+  padding: 0.7rem;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  background: none;
+  border: none;
+  cursor: pointer;
+  transition: var(--transition);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+}
+
+.login-tab.active {
+  color: var(--accent-cyan);
+  border-bottom-color: var(--accent-cyan);
+}
+
+.login-tab:hover:not(.active) { color: var(--text-secondary); }
+
+.form-group {
+  margin-bottom: 1rem;
+}
+
+.form-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 0.4rem;
+}
+
+.form-input {
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  outline: none;
+  transition: var(--transition);
+}
+
+.form-input:focus {
+  border-color: var(--accent-cyan);
+  box-shadow: 0 0 0 2px rgba(6,214,160,0.1);
+}
+
+.form-input::placeholder { color: var(--text-muted); }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.7rem 1.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: var(--transition);
+  text-decoration: none;
+}
+
+.btn-primary {
+  width: 100%;
+  background: var(--accent-cyan);
+  color: var(--bg-primary);
+  border-color: var(--accent-cyan);
+}
+
+.btn-primary:hover {
+  background: #05c896;
+  box-shadow: var(--shadow-glow-cyan);
+}
+
+.btn-sm { padding: 0.4rem 0.8rem; font-size: 0.7rem; }
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-secondary);
+  border-color: var(--border-subtle);
+}
+
+.btn-ghost:hover {
+  background: var(--bg-elevated);
+  border-color: var(--border-active);
+  color: var(--text-primary);
+}
+
+.btn-safe { background: var(--safe-green); color: #fff; }
+.btn-safe:hover { background: #0ea372; }
+.btn-danger { background: var(--danger-red); color: #fff; }
+.btn-danger:hover { background: #dc2626; }
+.btn-warn { background: var(--warn-amber); color: #000; }
+.btn-warn:hover { background: #d97706; }
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.login-error {
+  background: rgba(239,68,68,0.1);
+  border: 1px solid rgba(239,68,68,0.3);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.8rem;
+  font-size: 0.8rem;
+  color: var(--danger-red);
+  margin-bottom: 1rem;
+  display: none;
+}
+
+.login-error.visible { display: block; }
+
+/* ================================================================
+   MAIN LAYOUT — Top bar + Sidebar + Content
+   ================================================================ */
+
+.app-layout {
+  display: none;
+  min-height: 100vh;
+  position: relative;
+  z-index: 1;
+}
+
+.app-layout.active { display: flex; flex-direction: column; }
+
+/* Top Bar */
+.topbar {
+  height: 48px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.2rem;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.topbar-brand {
+  font-family: var(--font-mono);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--accent-cyan);
+  letter-spacing: 0.2em;
+}
+
+.topbar-status {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--safe-green);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.topbar-status::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--safe-green);
+  animation: scanPulse 2s infinite;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.lang-toggle {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  padding: 0.3rem 0.6rem;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.lang-toggle:hover { border-color: var(--accent-cyan); color: var(--accent-cyan); }
+
+.user-badge {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.user-role {
+  background: rgba(6,214,160,0.15);
+  color: var(--accent-cyan);
+  padding: 0.15rem 0.5rem;
+  border-radius: 2px;
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+.btn-logout {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  background: none;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  padding: 0.3rem 0.6rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.btn-logout:hover { border-color: var(--danger-red); color: var(--danger-red); }
+
+/* Main area */
+.main-area {
+  display: flex;
+  flex: 1;
+}
+
+/* Sidebar */
+.sidebar {
+  width: 200px;
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border-subtle);
+  padding: 0.8rem 0;
+  flex-shrink: 0;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 1.2rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: var(--transition);
+  border-left: 2px solid transparent;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.nav-item:hover { color: var(--text-secondary); background: rgba(255,255,255,0.02); }
+
+.nav-item.active {
+  color: var(--accent-cyan);
+  background: rgba(6,214,160,0.05);
+  border-left-color: var(--accent-cyan);
+}
+
+.nav-icon { font-size: 1rem; width: 1.2rem; text-align: center; }
+.nav-section-label {
+  padding: 1rem 1.2rem 0.3rem;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  opacity: 0.5;
+}
+
+/* Content */
+.content {
+  flex: 1;
+  padding: 1.5rem;
+  overflow-y: auto;
+  max-height: calc(100vh - 48px);
+}
+
+.page { display: none; }
+.page.active { display: block; animation: fadeIn 0.3s ease-out; }
+
+/* Page header */
+.page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.5rem;
+}
+
+.page-title {
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+.page-title span {
+  color: var(--accent-cyan);
+}
+
+/* ================================================================
+   CARDS & STAT BLOCKS
+   ================================================================ */
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.stat-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 1.2rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+}
+
+.stat-card.cyan::before { background: var(--accent-cyan); }
+.stat-card.amber::before { background: var(--accent-amber); }
+.stat-card.red::before { background: var(--accent-red); }
+.stat-card.blue::before { background: var(--accent-blue); }
+
+.stat-label {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 0.4rem;
+}
+
+.stat-value {
+  font-family: var(--font-mono);
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* ================================================================
+   TABLE
+   ================================================================ */
+
+.table-container {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.data-table th {
+  background: var(--bg-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  padding: 0.7rem 1rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+  position: sticky;
+  top: 0;
+}
+
+.data-table td {
+  padding: 0.7rem 1rem;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  vertical-align: middle;
+}
+
+.data-table tr:hover td {
+  background: rgba(255,255,255,0.02);
+}
+
+.data-table tr:last-child td { border-bottom: none; }
+
+.clickable-row { cursor: pointer; }
+.clickable-row:hover td { color: var(--text-primary); }
+
+/* ================================================================
+   BADGES
+   ================================================================ */
+
+.badge {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.2rem 0.5rem;
+  border-radius: 2px;
+}
+
+.badge-pending { background: rgba(58,134,255,0.15); color: var(--accent-blue); }
+.badge-preprocessing, .badge-analyzing { background: rgba(245,158,11,0.15); color: var(--warn-amber); }
+.badge-complete { background: rgba(16,185,129,0.15); color: var(--safe-green); }
+.badge-error { background: rgba(239,68,68,0.15); color: var(--danger-red); }
+.badge-quarantined { background: rgba(220,38,38,0.2); color: #fca5a5; border: 1px solid rgba(220,38,38,0.3); }
+
+.badge-clear { background: rgba(16,185,129,0.15); color: var(--safe-green); }
+.badge-review { background: rgba(245,158,11,0.15); color: var(--warn-amber); }
+.badge-escalate { background: rgba(239,68,68,0.15); color: var(--danger-red); }
+
+.badge-authentic { background: rgba(16,185,129,0.15); color: var(--safe-green); }
+.badge-manipulated { background: rgba(239,68,68,0.15); color: var(--danger-red); }
+.badge-uncertain { background: rgba(167,139,250,0.15); color: var(--accent-purple); }
+
+.badge-high { background: rgba(239,68,68,0.15); color: var(--danger-red); }
+.badge-medium { background: rgba(245,158,11,0.15); color: var(--warn-amber); }
+.badge-low { background: rgba(16,185,129,0.15); color: var(--safe-green); }
+
+/* ================================================================
+   UPLOAD ZONE
+   ================================================================ */
+
+/* Upload mode tabs */
+.upload-tabs {
+  display: flex;
+  gap: 0;
+  margin-bottom: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-bottom: none;
+}
+
+.upload-tab {
+  flex: 1;
+  padding: 0.65rem 1rem;
+  background: var(--bg-card);
+  border: none;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: var(--transition);
+  position: relative;
+}
+
+.upload-tab:not(:last-child) {
+  border-right: 1px solid var(--border-subtle);
+}
+
+.upload-tab.active {
+  background: rgba(6,214,160,0.06);
+  color: var(--accent-cyan);
+}
+
+.upload-tab.active::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--accent-cyan);
+  box-shadow: 0 0 8px var(--accent-cyan);
+}
+
+.upload-tab:hover:not(.active) {
+  color: var(--text-secondary);
+  background: rgba(255,255,255,0.02);
+}
+
+.upload-zone {
+  border: 2px dashed var(--border-active);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  padding: 3rem 2rem;
+  text-align: center;
+  cursor: pointer;
+  transition: var(--transition);
+  background: rgba(6,214,160,0.02);
+  margin-bottom: 1.5rem;
+}
+
+.upload-zone:hover, .upload-zone.dragover {
+  border-color: var(--accent-cyan);
+  background: rgba(6,214,160,0.05);
+  box-shadow: var(--shadow-glow-cyan);
+}
+
+.upload-icon {
+  font-size: 2.5rem;
+  margin-bottom: 0.8rem;
+  opacity: 0.6;
+}
+
+.upload-text {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.3rem;
+}
+
+.upload-hint {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--text-muted);
+}
+
+.upload-progress {
+  display: none;
+  margin-top: 1rem;
+}
+
+/* URL submission panel */
+.url-upload-panel {
+  border: 2px solid var(--border-active);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  padding: 2rem;
+  background: rgba(6,214,160,0.02);
+  margin-bottom: 1.5rem;
+  display: none;
+}
+
+.url-input-row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: stretch;
+}
+
+.url-input-row .form-input {
+  flex: 1;
+  font-size: 0.82rem;
+  padding: 0.7rem 1rem;
+}
+
+.url-input-row .btn {
+  white-space: nowrap;
+  padding: 0.7rem 1.5rem;
+  font-size: 0.75rem;
+  width: auto;
+  flex-shrink: 0;
+}
+
+.url-hint {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--text-muted);
+  margin-top: 0.6rem;
+  letter-spacing: 0.03em;
+}
+
+.url-upload-panel .upload-progress {
+  margin-top: 1rem;
+}
+
+.progress-bar-bg {
+  background: var(--bg-input);
+  border-radius: 4px;
+  height: 4px;
+  overflow: hidden;
+}
+
+.progress-bar-fill {
+  background: var(--accent-cyan);
+  height: 100%;
+  width: 0%;
+  transition: width 0.3s ease;
+  border-radius: 4px;
+}
+
+/* ================================================================
+   MODELS CONFIG PAGE
+   ================================================================ */
+
+.model-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.model-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 1.2rem;
+  transition: var(--transition);
+  position: relative;
+}
+
+.model-card:hover {
+  border-color: var(--border-active);
+}
+
+.model-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.8rem;
+}
+
+.model-card-name {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.model-card-type {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.2rem 0.5rem;
+  border-radius: var(--radius-sm);
+  background: rgba(58,134,255,0.15);
+  color: var(--accent-blue);
+}
+
+.model-card-type.detection { background: rgba(6,214,160,0.12); color: var(--accent-cyan); }
+.model-card-type.forensic { background: rgba(167,139,250,0.12); color: var(--accent-purple); }
+.model-card-type.safety { background: rgba(245,158,11,0.12); color: var(--accent-amber); }
+.model-card-type.ai_api { background: rgba(251,146,60,0.12); color: var(--accent-orange); }
+
+.model-card-desc {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-bottom: 0.8rem;
+  line-height: 1.4;
+}
+
+.model-card-provider {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  margin-bottom: 0.8rem;
+}
+
+.model-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.model-toggle {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  cursor: pointer;
+}
+
+.model-toggle input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.model-toggle .slider {
+  position: absolute;
+  inset: 0;
+  background: var(--bg-input);
+  border-radius: 20px;
+  border: 1px solid var(--border-subtle);
+  transition: var(--transition);
+}
+
+.model-toggle .slider::before {
+  content: '';
+  position: absolute;
+  height: 14px;
+  width: 14px;
+  left: 2px;
+  bottom: 2px;
+  background: var(--text-muted);
+  border-radius: 50%;
+  transition: var(--transition);
+}
+
+.model-toggle input:checked + .slider {
+  background: rgba(6,214,160,0.3);
+  border-color: var(--accent-cyan);
+}
+
+.model-toggle input:checked + .slider::before {
+  transform: translateX(16px);
+  background: var(--accent-cyan);
+}
+
+.model-api-key-row {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.model-api-key-row .form-input {
+  flex: 1;
+  font-size: 0.72rem;
+  padding: 0.45rem 0.7rem;
+}
+
+.model-api-key-row .btn {
+  width: auto;
+  padding: 0.45rem 0.8rem;
+  font-size: 0.65rem;
+}
+
+.model-section-title {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin: 1.5rem 0 0.8rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.add-model-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 1rem;
+  background: transparent;
+  border: 2px dashed var(--border-active);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: var(--transition);
+  margin-bottom: 1.5rem;
+}
+
+.add-model-btn:hover {
+  border-color: var(--accent-cyan);
+  color: var(--accent-cyan);
+  background: rgba(6,214,160,0.03);
+}
+
+/* Modal for adding presets */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-overlay.active { display: flex; }
+
+.modal {
+  background: var(--bg-card);
+  border: 1px solid var(--border-active);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  width: 90%;
+  max-width: 600px;
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.modal-title {
+  font-family: var(--font-mono);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 1rem;
+}
+
+.preset-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.7rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  margin-bottom: 0.5rem;
+  transition: var(--transition);
+}
+
+.preset-item:hover {
+  border-color: var(--border-active);
+  background: var(--bg-elevated);
+}
+
+.preset-info {
+  flex: 1;
+}
+
+.preset-name {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.preset-desc {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  margin-top: 0.15rem;
+}
+
+/* ================================================================
+   RESULT DETAIL
+   ================================================================ */
+
+.result-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.result-back {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: var(--transition);
+  background: none;
+  border: 1px solid var(--border-subtle);
+  padding: 0.3rem 0.7rem;
+  border-radius: var(--radius-sm);
+}
+
+.result-back:hover { color: var(--accent-cyan); border-color: var(--accent-cyan); }
+
+.score-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.score-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+}
+
+.score-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.8rem;
+}
+
+.score-model-name {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.score-modality {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  color: var(--accent-blue);
+  background: rgba(58,134,255,0.1);
+  padding: 0.15rem 0.4rem;
+  border-radius: 2px;
+}
+
+.score-bar-container {
+  margin-bottom: 0.5rem;
+}
+
+.score-bar-bg {
+  background: var(--bg-input);
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.score-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.8s cubic-bezier(0.25,0.8,0.25,1);
+}
+
+.score-bar-fill.safe { background: var(--safe-green); }
+.score-bar-fill.warn { background: var(--warn-amber); }
+.score-bar-fill.danger { background: var(--danger-red); }
+
+.score-details {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+}
+
+.score-value { color: var(--text-primary); font-weight: 600; }
+.score-label-sm { color: var(--text-muted); }
+
+/* Fused score */
+.fused-score-container {
+  background: var(--bg-card);
+  border: 1px solid var(--accent-cyan);
+  border-radius: var(--radius-md);
+  padding: 1.5rem;
+  text-align: center;
+  margin-bottom: 1.5rem;
+  box-shadow: var(--shadow-glow-cyan);
+}
+
+.fused-label {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+  margin-bottom: 0.5rem;
+}
+
+.fused-value {
+  font-family: var(--font-mono);
+  font-size: 2.5rem;
+  font-weight: 700;
+}
+
+.fused-value.safe { color: var(--safe-green); }
+.fused-value.warn { color: var(--warn-amber); }
+.fused-value.danger { color: var(--danger-red); }
+
+.fused-prediction {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  margin-top: 0.3rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+/* Safety section */
+.safety-section {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 1.2rem;
+  margin-bottom: 1.5rem;
+}
+
+.safety-section.escalate {
+  border-color: rgba(239,68,68,0.4);
+  box-shadow: var(--shadow-glow-red);
+}
+
+.safety-title {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  margin-bottom: 1rem;
+  color: var(--text-secondary);
+}
+
+.safety-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.8rem;
+}
+
+.safety-item-label {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 0.2rem;
+}
+
+.safety-item-value {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--text-primary);
+}
+
+/* Evidence images */
+.evidence-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.evidence-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.evidence-img {
+  width: 100%;
+  height: 200px;
+  object-fit: cover;
+  background: var(--bg-input);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.evidence-caption {
+  padding: 0.7rem 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+}
+
+/* ================================================================
+   PAGINATION
+   ================================================================ */
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1.2rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+.pagination button {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  padding: 0.4rem 0.8rem;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  transition: var(--transition);
+}
+
+.pagination button:hover:not(:disabled) {
+  border-color: var(--accent-cyan);
+  color: var(--accent-cyan);
+}
+
+.pagination button:disabled { opacity: 0.3; cursor: not-allowed; }
+
+.pagination .page-info { color: var(--text-muted); }
+
+/* ================================================================
+   LOADING & EMPTY STATES
+   ================================================================ */
+
+.spinner {
+  width: 24px;
+  height: 24px;
+  border: 2px solid var(--border-subtle);
+  border-top-color: var(--accent-cyan);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.loading-state, .empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 3rem;
+  gap: 0.8rem;
+}
+
+.empty-state-text {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+/* ================================================================
+   REVIEW ACTIONS
+   ================================================================ */
+
+.review-actions {
+  display: flex;
+  gap: 0.4rem;
+}
+
+/* ================================================================
+   TOAST NOTIFICATIONS
+   ================================================================ */
+
+.toast-container {
+  position: fixed;
+  top: 60px;
+  right: 1rem;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.toast {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 0.8rem 1.2rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-primary);
+  box-shadow: var(--shadow-card);
+  animation: slideInRight 0.3s ease-out;
+  max-width: 350px;
+  border-left: 3px solid var(--accent-cyan);
+}
+
+.toast.error { border-left-color: var(--danger-red); }
+.toast.success { border-left-color: var(--safe-green); }
+
+/* ================================================================
+   RESPONSIVE
+   ================================================================ */
+
+@media (max-width: 768px) {
+  .sidebar { width: 56px; }
+  .nav-item span { display: none; }
+  .nav-section-label { display: none; }
+  .nav-item { justify-content: center; padding: 0.6rem; border-left: none; border-bottom: 2px solid transparent; }
+  .nav-item.active { border-bottom-color: var(--accent-cyan); border-left: none; }
+  .stat-grid { grid-template-columns: repeat(2, 1fr); }
+  .content { padding: 1rem; }
+}
+</style>
+</head>
+<body>
+
+<div class="grid-bg"></div>
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ============================================================
+     LOGIN PAGE
+     ============================================================ -->
+<div class="login-page" id="loginPage">
+  <div class="login-container">
+    <div class="login-logo">
+      <h1>ASTRAEA</h1>
+      <div class="subtitle" data-i18n="login_subtitle">Multimodal Forensic Analysis System</div>
+    </div>
+    <div class="login-card">
+      <div class="login-tabs">
+        <button class="login-tab active" onclick="switchAuthTab('login')" data-i18n="tab_login">Login</button>
+        <button class="login-tab" onclick="switchAuthTab('register')" data-i18n="tab_register">Register</button>
+      </div>
+      <div class="login-error" id="loginError"></div>
+
+      <!-- Login Form -->
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label class="form-label" data-i18n="label_username">Username</label>
+          <input class="form-input" type="text" id="loginUsername" required autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="label_password">Password</label>
+          <input class="form-input" type="password" id="loginPassword" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn btn-primary" id="loginBtn" data-i18n="btn_login">Access System</button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="registerForm" style="display:none" onsubmit="handleRegister(event)">
+        <div class="form-group">
+          <label class="form-label" data-i18n="label_username">Username</label>
+          <input class="form-input" type="text" id="regUsername" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="label_email">Email</label>
+          <input class="form-input" type="email" id="regEmail" required>
+        </div>
+        <div class="form-group">
+          <label class="form-label" data-i18n="label_password">Password</label>
+          <input class="form-input" type="password" id="regPassword" required minlength="8">
+        </div>
+        <button type="submit" class="btn btn-primary" id="regBtn" data-i18n="btn_register">Create Account</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     APP LAYOUT
+     ============================================================ -->
+<div class="app-layout" id="appLayout">
+
+  <!-- Top Bar -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-brand">ASTRAEA</div>
+      <div class="topbar-status"><span data-i18n="status_online">SYSTEM ONLINE</span></div>
+    </div>
+    <div class="topbar-right">
+      <button class="lang-toggle" onclick="toggleLocale()" id="langBtn">PT-BR</button>
+      <div class="user-badge">
+        <span id="userName">-</span>
+        <span class="user-role" id="userRole">-</span>
+      </div>
+      <button class="btn-logout" onclick="logout()" data-i18n="btn_logout">Logout</button>
+    </div>
+  </div>
+
+  <div class="main-area">
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="nav-section-label" data-i18n="nav_analysis">Analysis</div>
+      <div class="nav-item active" data-page="dashboard" onclick="navigate('dashboard')">
+        <span class="nav-icon">&#9632;</span><span data-i18n="nav_dashboard">Dashboard</span>
+      </div>
+      <div class="nav-item" data-page="submissions" onclick="navigate('submissions')">
+        <span class="nav-icon">&#9650;</span><span data-i18n="nav_submissions">Submissions</span>
+      </div>
+
+      <div class="nav-section-label" data-i18n="nav_review_section">Review</div>
+      <div class="nav-item" data-page="review" onclick="navigate('review')" id="navReview">
+        <span class="nav-icon">&#9679;</span><span data-i18n="nav_review">Review Queue</span>
+      </div>
+
+      <div class="nav-section-label" data-i18n="nav_system">System</div>
+      <div class="nav-item" data-page="models" onclick="navigate('models')">
+        <span class="nav-icon">&#9878;</span><span data-i18n="nav_models">Models</span>
+      </div>
+      <div class="nav-item" data-page="admin" onclick="navigate('admin')" id="navAdmin">
+        <span class="nav-icon">&#9881;</span><span data-i18n="nav_admin">Admin</span>
+      </div>
+    </div>
+
+    <!-- Content Area -->
+    <div class="content">
+
+      <!-- ======== DASHBOARD PAGE ======== -->
+      <div class="page active" id="pageDashboard">
+        <div class="page-header">
+          <div class="page-title"><span>&#9632;</span> <span data-i18n="title_dashboard">Dashboard</span></div>
+        </div>
+        <div class="stat-grid" id="dashStats">
+          <div class="stat-card cyan">
+            <div class="stat-label" data-i18n="stat_total">Total Submissions</div>
+            <div class="stat-value" id="statTotal">-</div>
+          </div>
+          <div class="stat-card amber">
+            <div class="stat-label" data-i18n="stat_pending_review">Pending Review</div>
+            <div class="stat-value" id="statPending">-</div>
+          </div>
+          <div class="stat-card red">
+            <div class="stat-label" data-i18n="stat_quarantined">Quarantined</div>
+            <div class="stat-value" id="statQuarantined">-</div>
+          </div>
+          <div class="stat-card blue">
+            <div class="stat-label" data-i18n="stat_models_active">Models Active</div>
+            <div class="stat-value">8</div>
+          </div>
+        </div>
+
+        <!-- Upload mode tabs -->
+        <div class="upload-tabs">
+          <button class="upload-tab active" onclick="switchUploadMode('file')" id="tabFile" data-i18n="upload_tab_file">&#128193; File Upload</button>
+          <button class="upload-tab" onclick="switchUploadMode('url')" id="tabUrl" data-i18n="upload_tab_url">&#128279; URL Link</button>
+        </div>
+
+        <!-- File upload zone -->
+        <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fileInput').click()">
+          <div class="upload-icon">&#8686;</div>
+          <div class="upload-text" data-i18n="upload_text">Drop files here or click to upload</div>
+          <div class="upload-hint" data-i18n="upload_hint">Images, video, audio — Max 500 MB</div>
+          <div class="upload-progress" id="uploadProgress">
+            <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressFill"></div></div>
+          </div>
+        </div>
+        <input type="file" id="fileInput" style="display:none" accept="image/*,video/*,audio/*" onchange="handleFileUpload(event)">
+
+        <!-- URL submission panel -->
+        <div class="url-upload-panel" id="urlUploadPanel">
+          <div class="url-input-row">
+            <input class="form-input" type="url" id="urlInput" placeholder="https://example.com/media.jpg" data-i18n-placeholder="url_placeholder">
+            <button class="btn btn-primary" onclick="submitUrl()" id="urlSubmitBtn" data-i18n="url_submit_btn">Analyze URL</button>
+          </div>
+          <div class="url-hint" data-i18n="url_hint">Paste a direct link to an image, video, or audio file</div>
+          <div class="upload-progress" id="urlUploadProgress">
+            <div class="progress-bar-bg"><div class="progress-bar-fill" id="urlProgressFill"></div></div>
+          </div>
+        </div>
+
+        <!-- Recent submissions -->
+        <div class="page-title" style="margin-bottom:1rem"><span data-i18n="title_recent">Recent Submissions</span></div>
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th data-i18n="col_file">File</th>
+                <th data-i18n="col_type">Type</th>
+                <th data-i18n="col_status">Status</th>
+                <th data-i18n="col_date">Date</th>
+              </tr>
+            </thead>
+            <tbody id="dashRecentTable">
+              <tr><td colspan="4"><div class="empty-state"><span class="empty-state-text" data-i18n="empty_loading">Loading...</span></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ======== SUBMISSIONS PAGE ======== -->
+      <div class="page" id="pageSubmissions">
+        <div class="page-header">
+          <div class="page-title"><span>&#9650;</span> <span data-i18n="title_submissions">Submissions</span></div>
+        </div>
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th data-i18n="col_file">File</th>
+                <th data-i18n="col_type">Type</th>
+                <th>MIME</th>
+                <th data-i18n="col_size">Size</th>
+                <th data-i18n="col_status">Status</th>
+                <th data-i18n="col_date">Date</th>
+              </tr>
+            </thead>
+            <tbody id="submissionsTable"></tbody>
+          </table>
+        </div>
+        <div class="pagination" id="submissionsPagination"></div>
+      </div>
+
+      <!-- ======== RESULT DETAIL PAGE ======== -->
+      <div class="page" id="pageResult">
+        <div class="result-header">
+          <button class="result-back" onclick="navigate('submissions')">&#8592; <span data-i18n="btn_back">Back</span></button>
+          <div class="page-title"><span data-i18n="title_analysis">Analysis</span> — <span id="resultFilename"></span></div>
+        </div>
+
+        <!-- Fused score -->
+        <div class="fused-score-container" id="fusedSection" style="display:none">
+          <div class="fused-label" data-i18n="label_fused_score">Fused Detection Score</div>
+          <div class="fused-value" id="fusedValue">-</div>
+          <div class="fused-prediction" id="fusedPrediction">-</div>
+        </div>
+
+        <!-- Model scores -->
+        <div class="safety-title" data-i18n="title_model_scores">Model Scores</div>
+        <div class="score-grid" id="scoreGrid"></div>
+
+        <!-- Child safety -->
+        <div class="safety-section" id="safetySection" style="display:none">
+          <div class="safety-title">&#9888; <span data-i18n="title_child_safety">Child Safety Triage</span></div>
+          <div class="safety-grid" id="safetyGrid"></div>
+        </div>
+
+        <!-- Evidence -->
+        <div class="safety-title" data-i18n="title_evidence">Evidence Packs</div>
+        <div class="evidence-grid" id="evidenceGrid">
+          <div class="empty-state"><span class="empty-state-text" data-i18n="empty_no_evidence">No evidence available</span></div>
+        </div>
+      </div>
+
+      <!-- ======== REVIEW PAGE ======== -->
+      <div class="page" id="pageReview">
+        <div class="page-header">
+          <div class="page-title"><span>&#9679;</span> <span data-i18n="title_review">Review Queue</span></div>
+        </div>
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th data-i18n="col_reason">Reason</th>
+                <th data-i18n="col_priority">Priority</th>
+                <th data-i18n="col_status">Status</th>
+                <th data-i18n="col_actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="reviewTable"></tbody>
+          </table>
+        </div>
+        <div class="pagination" id="reviewPagination"></div>
+      </div>
+
+      <!-- ======== MODELS CONFIG PAGE ======== -->
+      <div class="page" id="pageModels">
+        <div class="page-header">
+          <div class="page-title"><span>&#9878;</span> <span data-i18n="title_models">Model Configuration</span></div>
+          <button class="btn btn-ghost btn-sm" onclick="openPresetModal()" data-i18n="btn_add_preset">+ Add Model</button>
+        </div>
+
+        <div class="model-section-title" data-i18n="models_section_detection">Detection Models</div>
+        <div class="model-grid" id="modelsDetection"></div>
+
+        <div class="model-section-title" data-i18n="models_section_forensic">Forensic Analysis</div>
+        <div class="model-grid" id="modelsForensic"></div>
+
+        <div class="model-section-title" data-i18n="models_section_safety">Child Safety</div>
+        <div class="model-grid" id="modelsSafety"></div>
+
+        <div class="model-section-title" data-i18n="models_section_ai_api">AI API Providers</div>
+        <div class="model-grid" id="modelsAiApi"></div>
+      </div>
+
+      <!-- Preset Modal -->
+      <div class="modal-overlay" id="presetModal">
+        <div class="modal">
+          <div class="modal-title" data-i18n="modal_add_model">Add Model</div>
+          <div id="presetList"></div>
+          <div style="text-align:right;margin-top:1rem">
+            <button class="btn btn-ghost btn-sm" onclick="closePresetModal()" data-i18n="btn_cancel">Cancel</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ======== ADMIN PAGE ======== -->
+      <div class="page" id="pageAdmin">
+        <div class="page-header">
+          <div class="page-title"><span>&#9881;</span> <span data-i18n="title_admin">Admin Panel</span></div>
+        </div>
+        <div class="stat-grid" id="adminStats"></div>
+
+        <div class="page-title" style="margin-bottom:1rem"><span data-i18n="title_audit">Audit Logs</span></div>
+        <div class="table-container">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th data-i18n="col_event">Event</th>
+                <th data-i18n="col_actor">Actor</th>
+                <th data-i18n="col_details">Details</th>
+                <th data-i18n="col_date">Date</th>
+              </tr>
+            </thead>
+            <tbody id="auditTable"></tbody>
+          </table>
+        </div>
+        <div class="pagination" id="auditPagination"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+/* ================================================================
+   ASTRAEA FRONTEND — Application Logic
+   ================================================================ */
+
+// ---- i18n ----
+const TRANSLATIONS = {
+  en: {
+    login_subtitle: "Multimodal Forensic Analysis System",
+    tab_login: "Login", tab_register: "Register",
+    label_username: "Username", label_password: "Password", label_email: "Email",
+    btn_login: "Access System", btn_register: "Create Account", btn_logout: "Logout", btn_back: "Back",
+    status_online: "SYSTEM ONLINE",
+    nav_analysis: "Analysis", nav_dashboard: "Dashboard", nav_submissions: "Submissions",
+    nav_review_section: "Review", nav_review: "Review Queue",
+    nav_system: "System", nav_models: "Models", nav_admin: "Admin",
+    title_dashboard: "Dashboard", title_submissions: "Submissions", title_review: "Review Queue",
+    title_models: "Model Configuration", title_admin: "Admin Panel", title_recent: "Recent Submissions", title_analysis: "Analysis",
+    title_model_scores: "Model Scores", title_child_safety: "Child Safety Triage",
+    title_evidence: "Evidence Packs", title_audit: "Audit Logs",
+    stat_total: "Total Submissions", stat_pending_review: "Pending Review",
+    stat_quarantined: "Quarantined", stat_models_active: "Models Active",
+    col_file: "File", col_type: "Type", col_status: "Status", col_date: "Date",
+    col_size: "Size", col_reason: "Reason", col_priority: "Priority",
+    col_actions: "Actions", col_event: "Event", col_actor: "Actor", col_details: "Details",
+    upload_tab_file: "\ud83d\udcc1 File Upload", upload_tab_url: "\ud83d\udd17 URL Link",
+    upload_text: "Drop files here or click to upload",
+    upload_hint: "Images, video, audio — Max 500 MB",
+    url_placeholder: "https://example.com/media.jpg",
+    url_submit_btn: "Analyze URL",
+    url_hint: "Paste a direct link to an image, video, or audio file",
+    url_analyzing: "Downloading and analyzing...",
+    toast_url_submitted: "URL submitted for analysis",
+    toast_url_error: "URL submission failed",
+    empty_loading: "Loading...", empty_no_data: "No data available",
+    empty_no_evidence: "No evidence available",
+    label_fused_score: "Fused Detection Score",
+    label_source: "Source",
+    toast_uploaded: "File uploaded successfully",
+    toast_upload_error: "Upload failed",
+    toast_decision_sent: "Decision submitted",
+    label_nsfw: "NSFW Score", label_age: "Age Estimate", label_risk: "Risk Level",
+    label_policy: "Policy Applied", label_review_req: "Human Review Required",
+    models_section_detection: "Detection Models", models_section_forensic: "Forensic Analysis",
+    models_section_safety: "Child Safety", models_section_ai_api: "AI API Providers",
+    btn_add_preset: "+ Add Model", btn_cancel: "Cancel", btn_save_key: "Save",
+    modal_add_model: "Add Model", model_enabled: "Enabled", model_disabled: "Disabled",
+    model_api_key_placeholder: "Enter API key...", model_saved: "Model configuration saved",
+    model_added: "Model added successfully", model_deleted: "Model removed",
+    model_confirm_delete: "Remove this model?",
+  },
+  pt_BR: {
+    login_subtitle: "Sistema de Análise Forense Multimodal",
+    tab_login: "Entrar", tab_register: "Cadastrar",
+    label_username: "Usuário", label_password: "Senha", label_email: "Email",
+    btn_login: "Acessar Sistema", btn_register: "Criar Conta", btn_logout: "Sair", btn_back: "Voltar",
+    status_online: "SISTEMA ONLINE",
+    nav_analysis: "Análise", nav_dashboard: "Painel", nav_submissions: "Submissões",
+    nav_review_section: "Revisão", nav_review: "Fila de Revisão",
+    nav_system: "Sistema", nav_models: "Modelos", nav_admin: "Admin",
+    title_dashboard: "Painel", title_submissions: "Submissões", title_review: "Fila de Revisão",
+    title_models: "Configuração de Modelos", title_admin: "Painel Admin", title_recent: "Submissões Recentes", title_analysis: "Análise",
+    title_model_scores: "Scores dos Modelos", title_child_safety: "Triagem de Segurança Infantil",
+    title_evidence: "Pacotes de Evidência", title_audit: "Logs de Auditoria",
+    stat_total: "Total de Submissões", stat_pending_review: "Revisão Pendente",
+    stat_quarantined: "Em Quarentena", stat_models_active: "Modelos Ativos",
+    col_file: "Arquivo", col_type: "Tipo", col_status: "Status", col_date: "Data",
+    col_size: "Tamanho", col_reason: "Motivo", col_priority: "Prioridade",
+    col_actions: "Ações", col_event: "Evento", col_actor: "Ator", col_details: "Detalhes",
+    upload_tab_file: "\ud83d\udcc1 Enviar Arquivo", upload_tab_url: "\ud83d\udd17 Link URL",
+    upload_text: "Arraste arquivos aqui ou clique para enviar",
+    upload_hint: "Imagens, vídeo, áudio — Máx 500 MB",
+    url_placeholder: "https://exemplo.com/midia.jpg",
+    url_submit_btn: "Analisar URL",
+    url_hint: "Cole um link direto para um arquivo de imagem, vídeo ou áudio",
+    url_analyzing: "Baixando e analisando...",
+    toast_url_submitted: "URL enviada para análise",
+    toast_url_error: "Falha na submissão da URL",
+    empty_loading: "Carregando...", empty_no_data: "Nenhum dado disponível",
+    empty_no_evidence: "Nenhuma evidência disponível",
+    label_fused_score: "Score de Detecção Fusionado",
+    label_source: "Fonte",
+    toast_uploaded: "Arquivo enviado com sucesso",
+    toast_upload_error: "Falha no envio",
+    toast_decision_sent: "Decisão enviada",
+    label_nsfw: "Score NSFW", label_age: "Idade Estimada", label_risk: "Nível de Risco",
+    label_policy: "Política Aplicada", label_review_req: "Revisão Humana Necessária",
+    models_section_detection: "Modelos de Detecção", models_section_forensic: "Análise Forense",
+    models_section_safety: "Segurança Infantil", models_section_ai_api: "Provedores de IA (API)",
+    btn_add_preset: "+ Adicionar Modelo", btn_cancel: "Cancelar", btn_save_key: "Salvar",
+    modal_add_model: "Adicionar Modelo", model_enabled: "Ativado", model_disabled: "Desativado",
+    model_api_key_placeholder: "Insira a chave API...", model_saved: "Configuração do modelo salva",
+    model_added: "Modelo adicionado com sucesso", model_deleted: "Modelo removido",
+    model_confirm_delete: "Remover este modelo?",
+  }
+};
+
+let currentLocale = localStorage.getItem('astraea_locale') || 'en';
+
+function t(key) {
+  return (TRANSLATIONS[currentLocale] && TRANSLATIONS[currentLocale][key]) || TRANSLATIONS.en[key] || key;
+}
+
+function applyI18n() {
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    const text = t(key);
+    if (text) {
+      if (el.tagName === 'INPUT' && el.type !== 'submit') el.placeholder = text;
+      else el.textContent = text;
+    }
+  });
+  document.getElementById('langBtn').textContent = currentLocale === 'en' ? 'PT-BR' : 'EN';
+  document.documentElement.setAttribute('data-locale', currentLocale);
+}
+
+function toggleLocale() {
+  currentLocale = currentLocale === 'en' ? 'pt_BR' : 'en';
+  localStorage.setItem('astraea_locale', currentLocale);
+  applyI18n();
+}
+
+// ---- API Layer ----
+const API = '';
+
+function authHeaders() {
+  const token = localStorage.getItem('astraea_token');
+  return token ? { 'Authorization': `Bearer ${token}` } : {};
+}
+
+async function api(method, path, body, isFormData) {
+  const opts = {
+    method,
+    headers: { ...authHeaders() },
+  };
+  if (body && !isFormData) {
+    opts.headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  } else if (body && isFormData) {
+    opts.body = body;
+  }
+  const res = await fetch(API + path, opts);
+  if (res.status === 401) {
+    const refreshed = await tryRefresh();
+    if (refreshed) return api(method, path, body, isFormData);
+    logout();
+    throw new Error('Unauthorized');
+  }
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: res.statusText }));
+    throw new Error(err.detail || res.statusText);
+  }
+  if (res.headers.get('content-type')?.includes('application/json')) return res.json();
+  return res;
+}
+
+async function tryRefresh() {
+  const refreshToken = localStorage.getItem('astraea_refresh');
+  if (!refreshToken) return false;
+  try {
+    const res = await fetch(API + '/v1/auth/refresh', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh_token: refreshToken }),
+    });
+    if (!res.ok) return false;
+    const data = await res.json();
+    localStorage.setItem('astraea_token', data.access_token);
+    if (data.refresh_token) localStorage.setItem('astraea_refresh', data.refresh_token);
+    return true;
+  } catch { return false; }
+}
+
+// ---- Auth ----
+function switchAuthTab(tab) {
+  document.querySelectorAll('.login-tab').forEach(t => t.classList.remove('active'));
+  document.querySelector(`.login-tab[onclick*="${tab}"]`).classList.add('active');
+  document.getElementById('loginForm').style.display = tab === 'login' ? 'block' : 'none';
+  document.getElementById('registerForm').style.display = tab === 'register' ? 'block' : 'none';
+  document.getElementById('loginError').classList.remove('visible');
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const btn = document.getElementById('loginBtn');
+  btn.disabled = true;
+  try {
+    const data = await api('POST', '/v1/auth/login', {
+      username: document.getElementById('loginUsername').value,
+      password: document.getElementById('loginPassword').value,
+    });
+    localStorage.setItem('astraea_token', data.access_token);
+    localStorage.setItem('astraea_refresh', data.refresh_token);
+    enterApp();
+  } catch (err) {
+    showLoginError(err.message);
+  }
+  btn.disabled = false;
+}
+
+async function handleRegister(e) {
+  e.preventDefault();
+  const btn = document.getElementById('regBtn');
+  btn.disabled = true;
+  try {
+    await api('POST', '/v1/auth/register', {
+      username: document.getElementById('regUsername').value,
+      email: document.getElementById('regEmail').value,
+      password: document.getElementById('regPassword').value,
+    });
+    showToast(t('toast_uploaded').replace('uploaded', 'registered'), 'success');
+    switchAuthTab('login');
+  } catch (err) {
+    showLoginError(err.message);
+  }
+  btn.disabled = false;
+}
+
+function showLoginError(msg) {
+  const el = document.getElementById('loginError');
+  el.textContent = msg;
+  el.classList.add('visible');
+}
+
+function logout() {
+  localStorage.removeItem('astraea_token');
+  localStorage.removeItem('astraea_refresh');
+  localStorage.removeItem('astraea_user');
+  document.getElementById('loginPage').style.display = 'flex';
+  document.getElementById('appLayout').classList.remove('active');
+}
+
+// ---- App Entry ----
+let currentUser = null;
+
+async function enterApp() {
+  document.getElementById('loginPage').style.display = 'none';
+  document.getElementById('appLayout').classList.add('active');
+
+  // Decode JWT to get user info
+  try {
+    const token = localStorage.getItem('astraea_token');
+    const payload = JSON.parse(atob(token.split('.')[1]));
+    currentUser = { id: payload.sub, username: payload.sub, role: payload.role || 'analyst' };
+  } catch {
+    currentUser = { id: '-', username: '-', role: 'analyst' };
+  }
+
+  document.getElementById('userName').textContent = currentUser.username;
+  document.getElementById('userRole').textContent = currentUser.role;
+
+  navigate('dashboard');
+}
+
+// ---- Navigation ----
+let currentPage = 'dashboard';
+
+function navigate(page) {
+  currentPage = page;
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+
+  const pageEl = document.getElementById('page' + capitalize(page));
+  if (pageEl) { pageEl.classList.add('active'); }
+
+  const navEl = document.querySelector(`.nav-item[data-page="${page}"]`);
+  if (navEl) navEl.classList.add('active');
+
+  // Load data
+  if (page === 'dashboard') loadDashboard();
+  else if (page === 'submissions') loadSubmissions();
+  else if (page === 'review') loadReview();
+  else if (page === 'models') loadModels();
+  else if (page === 'admin') loadAdmin();
+}
+
+function capitalize(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
+
+// ---- Dashboard ----
+async function loadDashboard() {
+  try {
+    const stats = await api('GET', '/v1/admin/system-stats');
+    document.getElementById('statTotal').textContent = stats.total_submissions ?? 0;
+    document.getElementById('statPending').textContent = stats.pending_reviews ?? 0;
+    document.getElementById('statQuarantined').textContent = stats.quarantined_items ?? 0;
+  } catch {
+    document.getElementById('statTotal').textContent = '0';
+    document.getElementById('statPending').textContent = '0';
+    document.getElementById('statQuarantined').textContent = '0';
+  }
+
+  try {
+    const subs = await api('GET', '/v1/submissions?page=1&page_size=5');
+    renderRecentTable(subs.items || []);
+  } catch {
+    renderRecentTable([]);
+  }
+}
+
+function renderRecentTable(items) {
+  const tbody = document.getElementById('dashRecentTable');
+  if (!items.length) {
+    tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state"><span class="empty-state-text">${t('empty_no_data')}</span></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = items.map(s => `
+    <tr class="clickable-row" onclick="viewResult('${s.id}', '${esc(s.filename)}')">
+      <td style="font-family:var(--font-mono);font-size:0.75rem;color:var(--text-primary)">${s.source_url ? '<span title="' + esc(s.source_url) + '">\ud83d\udd17</span> ' : ''}${esc(s.filename)}</td>
+      <td>${esc(s.media_type)}</td>
+      <td>${statusBadge(s.status)}</td>
+      <td style="font-family:var(--font-mono);font-size:0.7rem">${formatDate(s.created_at)}</td>
+    </tr>
+  `).join('');
+}
+
+// ---- Submissions ----
+let subPage = 1;
+
+async function loadSubmissions(page) {
+  subPage = page || 1;
+  try {
+    const data = await api('GET', `/v1/submissions?page=${subPage}&page_size=15`);
+    renderSubmissionsTable(data.items || []);
+    renderPagination('submissionsPagination', subPage, Math.ceil((data.total||0)/15), (p) => loadSubmissions(p));
+  } catch {
+    renderSubmissionsTable([]);
+  }
+}
+
+function renderSubmissionsTable(items) {
+  const tbody = document.getElementById('submissionsTable');
+  if (!items.length) {
+    tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><span class="empty-state-text">${t('empty_no_data')}</span></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = items.map(s => `
+    <tr class="clickable-row" onclick="viewResult('${s.id}', '${esc(s.filename)}')">
+      <td style="font-family:var(--font-mono);font-size:0.75rem;color:var(--text-primary)">${s.source_url ? '<span title="' + esc(s.source_url) + '">\ud83d\udd17</span> ' : ''}${esc(s.filename)}</td>
+      <td>${esc(s.media_type)}</td>
+      <td style="font-size:0.7rem">${esc(s.mime_type)}</td>
+      <td style="font-family:var(--font-mono);font-size:0.7rem">${formatSize(s.file_size_bytes)}</td>
+      <td>${statusBadge(s.status)}</td>
+      <td style="font-family:var(--font-mono);font-size:0.7rem">${formatDate(s.created_at)}</td>
+    </tr>
+  `).join('');
+}
+
+// ---- Result Detail ----
+async function viewResult(submissionId, filename) {
+  navigate('result');
+  document.getElementById('pageResult').classList.add('active');
+  document.getElementById('resultFilename').textContent = filename;
+  document.getElementById('scoreGrid').innerHTML = '<div class="loading-state"><div class="spinner"></div></div>';
+  document.getElementById('fusedSection').style.display = 'none';
+  document.getElementById('safetySection').style.display = 'none';
+  document.getElementById('evidenceGrid').innerHTML = '';
+
+  try {
+    const data = await api('GET', `/v1/submissions/${submissionId}/results`);
+
+    // Fused score
+    if (data.fused_score != null) {
+      document.getElementById('fusedSection').style.display = 'block';
+      const score = data.fused_score;
+      const fusedEl = document.getElementById('fusedValue');
+      fusedEl.textContent = (score * 100).toFixed(1) + '%';
+      fusedEl.className = 'fused-value ' + (score < 0.3 ? 'safe' : score < 0.7 ? 'warn' : 'danger');
+      document.getElementById('fusedPrediction').textContent = data.fused_prediction || '-';
+    }
+
+    // Model scores
+    const grid = document.getElementById('scoreGrid');
+    if (data.analysis_results && data.analysis_results.length) {
+      grid.innerHTML = data.analysis_results.map(r => {
+        const pct = (r.calibrated_score * 100);
+        const cls = pct < 30 ? 'safe' : pct < 70 ? 'warn' : 'danger';
+        return `
+          <div class="score-card">
+            <div class="score-card-header">
+              <span class="score-model-name">${esc(r.model_name)}</span>
+              <span class="score-modality">${esc(r.modality)}</span>
+            </div>
+            <div class="score-bar-container">
+              <div class="score-bar-bg"><div class="score-bar-fill ${cls}" style="width:${pct}%"></div></div>
+            </div>
+            <div class="score-details">
+              <span class="score-value">${pct.toFixed(1)}%</span>
+              <span>${predBadge(r.prediction)}</span>
+            </div>
+            <div class="score-details" style="margin-top:0.3rem">
+              <span class="score-label-sm">${t('col_status')}: ${esc(r.prediction)}</span>
+              <span class="score-label-sm">${r.processing_time_ms}ms</span>
+            </div>
+          </div>`;
+      }).join('');
+    } else {
+      grid.innerHTML = `<div class="empty-state"><span class="empty-state-text">${t('empty_no_data')}</span></div>`;
+    }
+
+    // Child safety
+    if (data.child_safety) {
+      const cs = data.child_safety;
+      const sec = document.getElementById('safetySection');
+      sec.style.display = 'block';
+      if (cs.risk_level === 'escalate') sec.classList.add('escalate');
+      else sec.classList.remove('escalate');
+      document.getElementById('safetyGrid').innerHTML = `
+        <div><div class="safety-item-label">${t('label_nsfw')}</div><div class="safety-item-value">${(cs.nsfw_score*100).toFixed(1)}%</div></div>
+        <div><div class="safety-item-label">${t('label_age')}</div><div class="safety-item-value">${cs.age_estimate != null ? cs.age_estimate.toFixed(0) : 'N/A'}</div></div>
+        <div><div class="safety-item-label">${t('label_risk')}</div><div class="safety-item-value">${riskBadge(cs.risk_level)}</div></div>
+        <div><div class="safety-item-label">${t('label_policy')}</div><div class="safety-item-value" style="font-size:0.75rem">${esc(cs.policy_applied)}</div></div>
+        <div><div class="safety-item-label">${t('label_review_req')}</div><div class="safety-item-value">${cs.requires_human_review ? '&#10003; Yes' : '&#10007; No'}</div></div>
+      `;
+    }
+  } catch (err) {
+    document.getElementById('scoreGrid').innerHTML = `<div class="empty-state"><span class="empty-state-text">${esc(err.message)}</span></div>`;
+  }
+
+  // Evidence
+  try {
+    const ev = await api('GET', `/v1/submissions/${submissionId}/evidence`);
+    const packs = ev.evidence_packs || [];
+    if (packs.length) {
+      document.getElementById('evidenceGrid').innerHTML = packs.map(p => `
+        <div class="evidence-card">
+          ${p.heatmap_url ? `<img class="evidence-img" src="${esc(p.heatmap_url)}" alt="Heatmap" onerror="this.outerHTML='<div class=evidence-img>Heatmap unavailable</div>'">` : '<div class="evidence-img">No heatmap</div>'}
+          <div class="evidence-caption">${esc(p.decision_log?.method || 'Evidence Pack')}</div>
+        </div>
+      `).join('');
+    }
+  } catch {}
+}
+
+// ---- Review Queue ----
+let revPage = 1;
+
+async function loadReview(page) {
+  revPage = page || 1;
+  try {
+    const data = await api('GET', `/v1/review/queue?page=${revPage}&page_size=15`);
+    renderReviewTable(data.items || []);
+    renderPagination('reviewPagination', revPage, Math.ceil((data.total||0)/15), (p) => loadReview(p));
+  } catch {
+    renderReviewTable([]);
+  }
+}
+
+function renderReviewTable(items) {
+  const tbody = document.getElementById('reviewTable');
+  if (!items.length) {
+    tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><span class="empty-state-text">${t('empty_no_data')}</span></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = items.map(r => `
+    <tr>
+      <td style="font-family:var(--font-mono);font-size:0.7rem">${esc(r.id?.substring(0,8))}...</td>
+      <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis">${esc(r.reason)}</td>
+      <td>${priorityBadge(r.priority)}</td>
+      <td>${statusBadge(r.status)}</td>
+      <td>
+        <div class="review-actions">
+          ${r.status === 'pending' || r.status === 'in_review' ? `
+            <button class="btn btn-sm btn-safe" onclick="submitDecision('${r.id}','safe')">&#10003; Safe</button>
+            <button class="btn btn-sm btn-danger" onclick="submitDecision('${r.id}','unsafe')">&#10007; Unsafe</button>
+            <button class="btn btn-sm btn-warn" onclick="submitDecision('${r.id}','escalate')">&#9650; Escalate</button>
+          ` : `<span class="badge badge-${r.reviewer_decision || 'pending'}">${esc(r.reviewer_decision || '-')}</span>`}
+        </div>
+      </td>
+    </tr>
+  `).join('');
+}
+
+async function submitDecision(reviewId, decision) {
+  try {
+    await api('POST', `/v1/review/${reviewId}/decision`, { decision, notes: '' });
+    showToast(t('toast_decision_sent'), 'success');
+    loadReview(revPage);
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+// ---- Models Config ----
+let cachedModels = [];
+
+async function loadModels() {
+  try {
+    const data = await api('GET', '/v1/admin/models');
+    cachedModels = data.items || data || [];
+  } catch {
+    cachedModels = [];
+  }
+  renderModels();
+}
+
+function renderModels() {
+  const sections = { detection: [], forensic: [], safety: [], ai_api: [] };
+  cachedModels.forEach(m => {
+    const type = m.model_type || 'detection';
+    if (sections[type]) sections[type].push(m);
+    else sections.detection.push(m);
+  });
+
+  Object.entries(sections).forEach(([type, models]) => {
+    const container = document.getElementById('models' + capitalize(type.replace('_a', 'A').replace('_', '')));
+    if (!container) return;
+    if (!models.length) {
+      container.innerHTML = `<div style="color:var(--text-muted);font-size:0.75rem;font-family:var(--font-mono);padding:1rem;">${t('empty_no_data')}</div>`;
+      return;
+    }
+    container.innerHTML = models.map(m => renderModelCard(m)).join('');
+  });
+}
+
+function renderModelCard(m) {
+  const isApi = m.model_type === 'ai_api';
+  const hasKey = m.api_key_encrypted && m.api_key_encrypted !== '***' && m.api_key_encrypted.length > 0;
+  const keyDisplay = hasKey || m.has_api_key ? '***' : '';
+
+  return `
+    <div class="model-card" data-id="${m.id}">
+      <div class="model-card-header">
+        <div class="model-card-name">${esc(m.name)}</div>
+        <span class="model-card-type ${esc(m.model_type)}">${esc(m.model_type)}</span>
+      </div>
+      <div class="model-card-provider">Provider: ${esc(m.provider || 'local')}</div>
+      ${m.config_json?.description ? `<div class="model-card-desc">${esc(m.config_json.description)}</div>` : ''}
+      <div class="model-card-footer">
+        <label class="model-toggle">
+          <input type="checkbox" ${m.enabled ? 'checked' : ''} onchange="toggleModel('${m.id}', this.checked)">
+          <span class="slider"></span>
+        </label>
+        <div style="display:flex;gap:0.4rem">
+          ${isApi ? `<button class="btn btn-ghost btn-sm" onclick="promptApiKey('${m.id}')" style="font-size:0.6rem">${keyDisplay ? '&#128273; Key set' : '&#128273; Set key'}</button>` : ''}
+          <button class="btn btn-ghost btn-sm" onclick="deleteModel('${m.id}')" style="font-size:0.6rem;color:var(--accent-red)">&#128465;</button>
+        </div>
+      </div>
+      ${isApi && !keyDisplay ? `
+        <div class="model-api-key-row" id="apiKeyRow_${m.id}">
+          <input class="form-input" type="password" placeholder="${t('model_api_key_placeholder')}" id="apiKey_${m.id}">
+          <button class="btn btn-primary btn-sm" onclick="saveApiKey('${m.id}')" data-i18n="btn_save_key">${t('btn_save_key')}</button>
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
+async function toggleModel(id, enabled) {
+  try {
+    await api('PUT', `/v1/admin/models/${id}`, { enabled });
+    showToast(t('model_saved'), 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+    loadModels();
+  }
+}
+
+async function deleteModel(id) {
+  if (!confirm(t('model_confirm_delete'))) return;
+  try {
+    await api('DELETE', `/v1/admin/models/${id}`);
+    showToast(t('model_deleted'), 'success');
+    loadModels();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+function promptApiKey(id) {
+  const row = document.getElementById(`apiKeyRow_${id}`);
+  if (row) { row.style.display = 'flex'; return; }
+  const card = document.querySelector(`.model-card[data-id="${id}"]`);
+  if (!card) return;
+  const div = document.createElement('div');
+  div.className = 'model-api-key-row';
+  div.id = `apiKeyRow_${id}`;
+  div.innerHTML = `
+    <input class="form-input" type="password" placeholder="${t('model_api_key_placeholder')}" id="apiKey_${id}">
+    <button class="btn btn-primary btn-sm" onclick="saveApiKey('${id}')">${t('btn_save_key')}</button>
+  `;
+  card.appendChild(div);
+}
+
+async function saveApiKey(id) {
+  const input = document.getElementById(`apiKey_${id}`);
+  if (!input || !input.value.trim()) return;
+  try {
+    await api('PUT', `/v1/admin/models/${id}`, { api_key_encrypted: input.value.trim() });
+    showToast(t('model_saved'), 'success');
+    loadModels();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+// Preset modal
+async function openPresetModal() {
+  const modal = document.getElementById('presetModal');
+  modal.classList.add('active');
+  try {
+    const presets = await api('GET', '/v1/admin/models/presets');
+    document.getElementById('presetList').innerHTML = (presets || []).map(p => `
+      <div class="preset-item">
+        <div class="preset-info">
+          <div class="preset-name">${esc(p.name)}</div>
+          <div class="preset-desc">${esc(p.description || '')} &middot; <span class="model-card-type ${esc(p.model_type)}">${esc(p.model_type)}</span> &middot; ${esc(p.provider)}</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="addPreset(${esc(JSON.stringify(JSON.stringify(p)))})">Add</button>
+      </div>
+    `).join('');
+  } catch {
+    document.getElementById('presetList').innerHTML = `<div style="padding:1rem;color:var(--text-muted);">${t('empty_no_data')}</div>`;
+  }
+}
+
+function closePresetModal() {
+  document.getElementById('presetModal').classList.remove('active');
+}
+
+async function addPreset(jsonStr) {
+  const preset = JSON.parse(jsonStr);
+  try {
+    await api('POST', '/v1/admin/models', {
+      name: preset.name,
+      model_type: preset.model_type,
+      provider: preset.provider,
+      enabled: true,
+      priority: 0,
+      config_json: { description: preset.description },
+    });
+    showToast(t('model_added'), 'success');
+    closePresetModal();
+    loadModels();
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+// Close modal on overlay click
+document.getElementById('presetModal')?.addEventListener('click', (e) => {
+  if (e.target.classList.contains('modal-overlay')) closePresetModal();
+});
+
+// Capitalize helper for section IDs
+function capitalizeType(s) {
+  return s.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join('');
+}
+
+// ---- Admin ----
+let auditPage = 1;
+
+async function loadAdmin() {
+  try {
+    const stats = await api('GET', '/v1/admin/system-stats');
+    document.getElementById('adminStats').innerHTML = `
+      <div class="stat-card cyan"><div class="stat-label">${t('stat_total')}</div><div class="stat-value">${stats.total_submissions??0}</div></div>
+      <div class="stat-card amber"><div class="stat-label">${t('stat_pending_review')}</div><div class="stat-value">${stats.pending_reviews??0}</div></div>
+      <div class="stat-card red"><div class="stat-label">${t('stat_quarantined')}</div><div class="stat-value">${stats.quarantined_items??0}</div></div>
+    `;
+  } catch {}
+
+  loadAuditLogs();
+}
+
+async function loadAuditLogs(page) {
+  auditPage = page || 1;
+  try {
+    const data = await api('GET', `/v1/admin/audit-logs?page=${auditPage}&page_size=20`);
+    const items = data.items || [];
+    const tbody = document.getElementById('auditTable');
+    if (!items.length) {
+      tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state"><span class="empty-state-text">${t('empty_no_data')}</span></div></td></tr>`;
+    } else {
+      tbody.innerHTML = items.map(l => `
+        <tr>
+          <td style="font-family:var(--font-mono);font-size:0.7rem">${l.id || '-'}</td>
+          <td><span class="badge badge-pending">${esc(l.event_type)}</span></td>
+          <td style="font-family:var(--font-mono);font-size:0.7rem">${esc(l.actor_id?.substring(0,8) || 'system')}...</td>
+          <td style="font-family:var(--font-mono);font-size:0.65rem;max-width:250px;overflow:hidden;text-overflow:ellipsis">${esc(JSON.stringify(l.details_json || {}))}</td>
+          <td style="font-family:var(--font-mono);font-size:0.7rem">${formatDate(l.created_at)}</td>
+        </tr>
+      `).join('');
+    }
+    renderPagination('auditPagination', auditPage, Math.ceil((data.total||0)/20), (p) => loadAuditLogs(p));
+  } catch {
+    document.getElementById('auditTable').innerHTML = `<tr><td colspan="5"><div class="empty-state"><span class="empty-state-text">${t('empty_no_data')}</span></div></td></tr>`;
+  }
+}
+
+// ---- Upload Mode Switching ----
+function switchUploadMode(mode) {
+  const tabFile = document.getElementById('tabFile');
+  const tabUrl = document.getElementById('tabUrl');
+  const zone = document.getElementById('uploadZone');
+  const urlPanel = document.getElementById('urlUploadPanel');
+
+  if (mode === 'url') {
+    tabFile.classList.remove('active');
+    tabUrl.classList.add('active');
+    zone.style.display = 'none';
+    urlPanel.style.display = 'block';
+  } else {
+    tabUrl.classList.remove('active');
+    tabFile.classList.add('active');
+    zone.style.display = 'block';
+    urlPanel.style.display = 'none';
+  }
+}
+
+// ---- File Upload ----
+const uploadZone = document.getElementById('uploadZone');
+uploadZone.addEventListener('dragover', (e) => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+uploadZone.addEventListener('dragleave', () => { uploadZone.classList.remove('dragover'); });
+uploadZone.addEventListener('drop', (e) => {
+  e.preventDefault();
+  uploadZone.classList.remove('dragover');
+  if (e.dataTransfer.files.length) uploadFile(e.dataTransfer.files[0]);
+});
+
+function handleFileUpload(e) {
+  if (e.target.files.length) uploadFile(e.target.files[0]);
+}
+
+async function uploadFile(file) {
+  const progress = document.getElementById('uploadProgress');
+  const fill = document.getElementById('progressFill');
+  progress.style.display = 'block';
+  fill.style.width = '30%';
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  try {
+    fill.style.width = '60%';
+    await api('POST', `/v1/submissions?lang=${currentLocale}`, formData, true);
+    fill.style.width = '100%';
+    showToast(t('toast_uploaded'), 'success');
+    setTimeout(() => { progress.style.display = 'none'; fill.style.width = '0%'; }, 1000);
+    loadDashboard();
+  } catch (err) {
+    showToast(t('toast_upload_error') + ': ' + err.message, 'error');
+    progress.style.display = 'none';
+    fill.style.width = '0%';
+  }
+  document.getElementById('fileInput').value = '';
+}
+
+// ---- URL Submission ----
+async function submitUrl() {
+  const input = document.getElementById('urlInput');
+  const btn = document.getElementById('urlSubmitBtn');
+  const url = input.value.trim();
+
+  if (!url) { input.focus(); return; }
+
+  try {
+    new URL(url);
+  } catch {
+    showToast(t('toast_url_error') + ': Invalid URL', 'error');
+    input.focus();
+    return;
+  }
+
+  const progress = document.getElementById('urlUploadProgress');
+  const fill = document.getElementById('urlProgressFill');
+  btn.disabled = true;
+  btn.textContent = t('url_analyzing');
+  progress.style.display = 'block';
+  fill.style.width = '40%';
+
+  try {
+    fill.style.width = '70%';
+    await api('POST', `/v1/submissions/url?lang=${currentLocale}`, { url });
+    fill.style.width = '100%';
+    showToast(t('toast_url_submitted'), 'success');
+    input.value = '';
+    setTimeout(() => { progress.style.display = 'none'; fill.style.width = '0%'; }, 1000);
+    loadDashboard();
+  } catch (err) {
+    showToast(t('toast_url_error') + ': ' + err.message, 'error');
+    progress.style.display = 'none';
+    fill.style.width = '0%';
+  }
+  btn.disabled = false;
+  btn.textContent = t('url_submit_btn');
+}
+
+// Allow Enter key to submit URL
+document.getElementById('urlInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); submitUrl(); }
+});
+
+// ---- Helpers ----
+function statusBadge(status) {
+  const cls = {
+    pending: 'pending', preprocessing: 'preprocessing', analyzing: 'analyzing',
+    complete: 'complete', error: 'error', quarantined: 'quarantined',
+    in_review: 'analyzing', completed: 'complete', escalated: 'quarantined'
+  }[status] || 'pending';
+  return `<span class="badge badge-${cls}">${esc(status)}</span>`;
+}
+
+function predBadge(pred) {
+  return `<span class="badge badge-${pred || 'uncertain'}">${esc(pred || 'uncertain')}</span>`;
+}
+
+function riskBadge(level) {
+  return `<span class="badge badge-${level || 'clear'}">${esc(level || 'clear')}</span>`;
+}
+
+function priorityBadge(p) {
+  const level = p >= 8 ? 'high' : p >= 4 ? 'medium' : 'low';
+  const label = p >= 8 ? 'HIGH' : p >= 4 ? 'MED' : 'LOW';
+  return `<span class="badge badge-${level}">${label} (${p})</span>`;
+}
+
+function formatDate(d) {
+  if (!d) return '-';
+  try { return new Date(d).toLocaleString(currentLocale === 'pt_BR' ? 'pt-BR' : 'en-US', { dateStyle: 'short', timeStyle: 'short' }); }
+  catch { return d; }
+}
+
+function formatSize(bytes) {
+  if (!bytes) return '-';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  let i = 0;
+  let size = bytes;
+  while (size >= 1024 && i < units.length - 1) { size /= 1024; i++; }
+  return size.toFixed(1) + ' ' + units[i];
+}
+
+function esc(s) {
+  if (s == null) return '';
+  const d = document.createElement('div');
+  d.textContent = String(s);
+  return d.innerHTML;
+}
+
+function renderPagination(containerId, current, total, callback) {
+  const el = document.getElementById(containerId);
+  if (total <= 1) { el.innerHTML = ''; return; }
+  el.innerHTML = `
+    <button ${current <= 1 ? 'disabled' : ''} onclick="(${callback.toString()})(${current-1})">&#8592; Prev</button>
+    <span class="page-info">${current} / ${total}</span>
+    <button ${current >= total ? 'disabled' : ''} onclick="(${callback.toString()})(${current+1})">Next &#8594;</button>
+  `;
+}
+
+// ---- Toast ----
+function showToast(msg, type = 'info') {
+  const container = document.getElementById('toastContainer');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  toast.textContent = msg;
+  container.appendChild(toast);
+  setTimeout(() => { toast.style.opacity = '0'; setTimeout(() => toast.remove(), 300); }, 3500);
+}
+
+// ---- Init ----
+function init() {
+  applyI18n();
+  const token = localStorage.getItem('astraea_token');
+  if (token) {
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      if (payload.exp * 1000 > Date.now()) { enterApp(); return; }
+    } catch {}
+  }
+  document.getElementById('loginPage').style.display = 'flex';
+}
+
+init();
+</script>
+</body>
+</html>

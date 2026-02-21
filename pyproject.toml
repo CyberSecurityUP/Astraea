@@ -1,0 +1,86 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "astraea"
+version = "0.1.0"
+description = "Multimodal AI forensic system for deepfake detection and child safety triage"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "MIT"
+
+dependencies = [
+    # Core
+    "fastapi>=0.100",
+    "uvicorn[standard]>=0.23",
+    "pydantic>=2.0",
+    "pydantic-settings>=2.0",
+    "python-multipart>=0.0.5",
+    "httpx>=0.24",
+    "eval_type_backport>=0.2.0;python_version<'3.10'",
+
+    # Database
+    "sqlalchemy[asyncio]>=2.0",
+    "asyncpg>=0.27",
+    "alembic>=1.10",
+
+    # Task queue
+    "celery[redis]>=5.3",
+
+    # ML
+    "torch>=2.0",
+    "torchvision>=0.15",
+    "torchaudio>=2.0",
+    "timm>=0.9",
+    "facenet-pytorch>=2.5",
+    "scikit-learn>=1.2",
+
+    # Media processing
+    "opencv-python-headless>=4.7",
+    "Pillow>=9.5",
+    "librosa>=0.10",
+    "soundfile>=0.12",
+    "ffmpeg-python>=0.2",
+
+    # Storage
+    "boto3>=1.26",
+
+    # Security
+    "cryptography>=40.0",
+    "python-jose[cryptography]>=3.3",
+    "passlib[bcrypt]>=1.7",
+
+    # Reporting
+    "weasyprint>=58",
+    "Jinja2>=3.1",
+
+    # Explainability
+    "matplotlib>=3.7",
+    "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "pytest-cov>=4.1",
+    "httpx>=0.27",
+    "moto[s3]>=5.0",
+    "ruff>=0.3",
+    "mypy>=1.8",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/astraea"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "W", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
